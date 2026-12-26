@@ -1,0 +1,8 @@
+# Model roles for the run-change launcher. Holds no credentials.
+version: 1
+roles:
+  implementer: primary
+  auditors:
+    - { via: claude, model: "claude-opus-5-5" }
+  validators:
+    - { via: claude, model: "claude-opus-5-5" }
