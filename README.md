@@ -83,3 +83,7 @@ uv run pytest -m "not docling and not container"   # fast tests
 uv run pytest -m docling                           # real conversion models
 uv run pytest -m container                         # builds and starts the container
 ```
+
+## License
+
+[MIT](LICENSE)

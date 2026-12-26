@@ -3,6 +3,7 @@ name = "library"
 version = "0.1.0"
 description = "Turns a folder of books into a searchable SQLite database and serves it read-only over MCP"
 readme = "README.md"
+license = "MIT"
 requires-python = ">=3.13,<3.14"
 dependencies = ["fastmcp>=4.2.11,<5"]
 
