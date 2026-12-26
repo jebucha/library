@@ -39,8 +39,28 @@ The system SHALL return ranked passages for a keyword query with document ID, ti
 - **Command:** `uv run --frozen pytest tests/test_server.py::test_search_empty_cases`
 - **Pass:** exit code 0
 
+#### Scenario: Match modes
+- **WHEN** the words `red` and `fox` appear together in one passage as "red fox", in another as "fox was red", and in a third only as `red`
+- **THEN** `phrase` returns the first, `all` returns the first two, and `any` returns all three
+
+**Test Requirement**
+- **ID:** T-LIBRARY-SERVER-013
+- **File:** tests/test_server.py::test_match_modes
+- **Command:** `uv run --frozen pytest tests/test_server.py::test_match_modes`
+- **Pass:** exit code 0
+
+#### Scenario: Invalid input
+- **WHEN** a tool receives a negative limit, a limit over the maximum, a start after its end, or `%` as a title filter
+- **THEN** out-of-range values return a clear error, and `%` matches only titles that contain that character
+
+**Test Requirement**
+- **ID:** T-LIBRARY-SERVER-014
+- **File:** tests/test_server.py::test_input_validation
+- **Command:** `uv run --frozen pytest tests/test_server.py::test_input_validation`
+- **Pass:** exit code 0
+
 ### Requirement: Browse and read documents
-The system SHALL list documents, describe one document, and return page or section text by position, with at most 10 units and 60,000 characters per read.
+The system SHALL list documents, describe one document, and return page or section text by position, with at most 10 units and 60,000 characters per read. A unit longer than that SHALL be readable in parts.
 
 #### Scenario: Read past the limit
 - **WHEN** a client asks for 25 pages
@@ -70,6 +90,16 @@ The system SHALL list documents, describe one document, and return page or secti
 - **ID:** T-LIBRARY-SERVER-006
 - **File:** tests/test_server.py::test_unfinished_hidden
 - **Command:** `uv run --frozen pytest tests/test_server.py::test_unfinished_hidden`
+- **Pass:** exit code 0
+
+#### Scenario: Very long unit
+- **WHEN** a client reads a 150,000-character unit and follows each continuation
+- **THEN** the parts join to the full text and the reading ends
+
+**Test Requirement**
+- **ID:** T-LIBRARY-SERVER-015
+- **File:** tests/test_server.py::test_read_long_unit
+- **Command:** `uv run --frozen pytest tests/test_server.py::test_read_long_unit`
 - **Pass:** exit code 0
 
 ### Requirement: Stay read-only
@@ -139,7 +169,7 @@ The system SHALL provide a container that runs as a non-root user with a read-on
 
 #### Scenario: Container start
 - **WHEN** the compose service starts with a sample database
-- **THEN** `/health` returns 200, an authenticated search works, the process is not root, and writing to `/data` fails
+- **THEN** `/health` returns 200, an authenticated search works, the process is not root, writing to `/data` and to the root filesystem fails, and neither `torch` nor `docling` can be imported
 
 **Test Requirement**
 - **ID:** T-LIBRARY-SERVER-012

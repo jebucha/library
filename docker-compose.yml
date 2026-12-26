@@ -1,0 +1,24 @@
+services:
+  library:
+    build: .
+    image: localhost/library-mcp:latest
+    restart: unless-stopped
+    environment:
+      LIBRARY_MCP_TOKEN: ${LIBRARY_MCP_TOKEN:?set LIBRARY_MCP_TOKEN in .env}
+      LIBRARY_ALLOWED_HOSTS: ${LIBRARY_ALLOWED_HOSTS:-}
+    ports:
+      - "${LIBRARY_BIND:-0.0.0.0}:${LIBRARY_PORT:-8000}:8000"
+    volumes:
+      - ${LIBRARY_DATA:-./data}:/data:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=8)"]
+      interval: 30s
+      timeout: 10s
+      start_period: 10s

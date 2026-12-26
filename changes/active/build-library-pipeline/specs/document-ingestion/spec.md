@@ -29,6 +29,46 @@ The system SHALL import every `.pdf` and `.epub` file under the source folder, m
 - **Command:** `uv run --frozen pytest tests/test_discover.py::test_missing_or_empty_source`
 - **Pass:** exit code 0
 
+#### Scenario: Source stays unchanged
+- **WHEN** an import finishes
+- **THEN** the names, sizes, modification times and contents of the source files are the same as before
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-018
+- **File:** tests/test_ingest.py::test_source_unchanged
+- **Command:** `uv run --frozen pytest tests/test_ingest.py::test_source_unchanged`
+- **Pass:** exit code 0
+
+#### Scenario: Dry run
+- **WHEN** `ingest --dry-run` runs on a new source
+- **THEN** the files to import are listed and no database is created
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-019
+- **File:** tests/test_ingest.py::test_dry_run
+- **Command:** `uv run --frozen pytest tests/test_ingest.py::test_dry_run`
+- **Pass:** exit code 0
+
+#### Scenario: Symlink out of the source
+- **WHEN** the source holds a symlink to a PDF outside it
+- **THEN** the linked file is not imported
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-020
+- **File:** tests/test_discover.py::test_symlink_outside_source
+- **Command:** `uv run --frozen pytest tests/test_discover.py::test_symlink_outside_source`
+- **Pass:** exit code 0
+
+#### Scenario: EPUB stored as a folder
+- **WHEN** the source holds a folder named `*.epub` with `META-INF/container.xml` inside
+- **THEN** it is imported as one EPUB, and files inside it are not imported separately
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-024
+- **File:** tests/test_discover.py::test_epub_folder_is_one_book
+- **Command:** `uv run --frozen pytest tests/test_discover.py::test_epub_folder_is_one_book`
+- **Pass:** exit code 0
+
 ### Requirement: Store duplicates once
 The system SHALL store files with identical content as one document that lists every path.
 
@@ -91,8 +131,18 @@ The system SHALL split text into passages of at most 1,500 characters that never
 - **Command:** `uv run --frozen pytest tests/test_chunk.py::test_stable_bounded_passages`
 - **Pass:** exit code 0
 
+#### Scenario: Long line
+- **WHEN** a page holds one 5,000-character line without spaces
+- **THEN** it is stored as passages of at most 1,500 characters with no text lost
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-021
+- **File:** tests/test_chunk.py::test_long_line
+- **Command:** `uv run --frozen pytest tests/test_chunk.py::test_long_line`
+- **Pass:** exit code 0
+
 ### Requirement: Skip and resume
-The system SHALL skip unchanged finished files and SHALL resume an interrupted document after its last finished batch.
+The system SHALL skip unchanged files whose document is `complete`, `partial` or `failed`, SHALL retry `partial` and `failed` ones when `--retry-failed` is given, and SHALL resume an interrupted document after its last finished batch.
 
 #### Scenario: Nothing changed
 - **WHEN** the import runs again on an unchanged source
@@ -115,13 +165,23 @@ The system SHALL skip unchanged finished files and SHALL resume an interrupted d
 - **Pass:** exit code 0
 
 #### Scenario: Second importer
-- **WHEN** an import starts while another is running on the same database
-- **THEN** the second exits non-zero and says that an import is already running
+- **WHEN** `ingest` or `prune --yes` starts while an import is running on the same database
+- **THEN** the second command exits non-zero, says that an import is already running, and changes nothing
 
 **Test Requirement**
 - **ID:** T-DOCUMENT-INGESTION-010
 - **File:** tests/test_ingest.py::test_single_importer
 - **Command:** `uv run --frozen pytest tests/test_ingest.py::test_single_importer`
+- **Pass:** exit code 0
+
+#### Scenario: Retry failed files
+- **WHEN** a failed file is unchanged and `ingest` runs without and then with `--retry-failed`
+- **THEN** the first run skips it and the second converts it again
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-022
+- **File:** tests/test_ingest.py::test_retry_failed
+- **Command:** `uv run --frozen pytest tests/test_ingest.py::test_retry_failed`
 - **Pass:** exit code 0
 
 ### Requirement: Isolate failures
@@ -147,6 +207,16 @@ The system SHALL record a failed page or file with its reason and continue with 
 - **Command:** `uv run --frozen pytest tests/test_ingest.py::test_corrupt_file_continues`
 - **Pass:** exit code 0
 
+#### Scenario: Unreadable EPUB folder
+- **WHEN** an EPUB folder, or a folder inside it, cannot be read and another file is valid
+- **THEN** the book is recorded as unreadable with a reason and the other file is imported
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-025
+- **File:** tests/test_ingest.py::test_unreadable_epub_folder_continues
+- **Command:** `uv run --frozen pytest tests/test_ingest.py::test_unreadable_epub_folder_continues`
+- **Pass:** exit code 0
+
 #### Scenario: Worker killed
 - **WHEN** the conversion worker dies during a batch
 - **THEN** the import starts a new worker and continues
@@ -158,7 +228,7 @@ The system SHALL record a failed page or file with its reason and continue with 
 - **Pass:** exit code 0
 
 ### Requirement: Replace changed files safely
-The system SHALL keep the old version of a changed file available until the new version finishes.
+The system SHALL keep the old version of a changed file available until the new version is `complete` or `partial`, and SHALL keep serving the old version when the new one is `failed`.
 
 #### Scenario: Changed file
 - **WHEN** a file changes and its new import is interrupted, then completed
@@ -168,6 +238,16 @@ The system SHALL keep the old version of a changed file available until the new 
 - **ID:** T-DOCUMENT-INGESTION-014
 - **File:** tests/test_ingest.py::test_changed_file_replacement
 - **Command:** `uv run --frozen pytest tests/test_ingest.py::test_changed_file_replacement`
+- **Pass:** exit code 0
+
+#### Scenario: New version fails
+- **WHEN** a file changes and its new version ends as `failed`
+- **THEN** the old version is still served and `status` shows the failure
+
+**Test Requirement**
+- **ID:** T-DOCUMENT-INGESTION-023
+- **File:** tests/test_ingest.py::test_failed_replacement_keeps_old
+- **Command:** `uv run --frozen pytest tests/test_ingest.py::test_failed_replacement_keeps_old`
 - **Pass:** exit code 0
 
 ### Requirement: Prune only on request
