@@ -1,0 +1,29 @@
+# Checks the library database and snapshots it to the backup folder.
+#
+# Install as a systemd user service (the database is written on the host,
+# never in the container):
+#
+#   mkdir -p ~/.config/systemd/user
+#   cp deploy/library-maintenance.service deploy/library-maintenance.timer ~/.config/systemd/user/
+#   # Edit the two placeholder paths below to match your checkout.
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now library-maintenance.timer
+#
+# User timers only fire while you are logged in unless you allow background
+# units to keep running:
+#
+#   loginctl enable-linger $USER
+#
+# Failures land in the journal: journalctl --user -u library-maintenance.service
+
+[Unit]
+Description=Library database maintenance (integrity check and snapshot)
+
+[Service]
+Type=oneshot
+# Placeholder: your checkout of this project.
+WorkingDirectory=/home/YOU/repos/library
+# Placeholder: the project venv's library binary and an absolute database
+# path, because the default database path is relative and systemd starts
+# services from /.
+ExecStart=/home/YOU/repos/library/.venv/bin/library maintenance --db /home/YOU/repos/library/data/library.db

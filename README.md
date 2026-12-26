@@ -27,6 +27,43 @@ Books are read from `/mnt/backups/library` and stored in `./data/library.db`. Ch
 
 Pages with almost no text are read with OCR. Tables become Markdown tables. Images are not stored.
 
+## Maintain the database
+
+`library maintenance` protects the database between imports. It runs on your
+machine (the server container cannot write), under the same lock as `ingest`,
+so it never competes with an import — when one runs, it says so and exits.
+
+```sh
+uv run library maintenance                  # check, snapshot, rotate
+uv run library maintenance --keep 3         # keep at most 3 snapshots
+```
+
+Each run:
+
+1. Checks the database (`PRAGMA quick_check`, `PRAGMA foreign_key_check`) and
+   stops with a clear error when anything is wrong — no snapshot of a bad
+   database.
+2. Writes one consistent snapshot, `library-<timestamp>.db`, into the
+   destination folder: `--dest`, then `LIBRARY_BACKUPS`, then
+   `/mnt/backups/library-db-backups`. The folder must already exist — the
+   command never creates it, so an unmounted backup mount fails loudly
+   instead of writing to local disk — and must be outside the book source
+   folder.
+3. Deletes the oldest snapshots beyond `--keep` (default 7). Only files named
+   like its own snapshots are ever deleted.
+
+A snapshot needs about as much free space as the database itself. To
+restore, copy a snapshot back over the database —
+`cp <destination>/library-<timestamp>.db data/library.db` — then restart the
+container.
+
+To run it daily, install one of the examples in `deploy/` (edit the two
+placeholder paths first): the systemd user timer, `deploy/library-maintenance.service`
+with `deploy/library-maintenance.timer`, or the crontab line
+`deploy/library-maintenance.crontab`. Failures surface as a non-zero exit and
+the job's output: the systemd journal
+(`journalctl --user -u library-maintenance.service`) or cron mail.
+
 ## Start the server
 
 ```sh

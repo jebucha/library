@@ -10,6 +10,7 @@ class LibraryError(Exception):
 
 DEFAULT_SOURCE = Path("/mnt/backups/library")
 DEFAULT_DB = Path("data/library.db")
+DEFAULT_BACKUPS = Path("/mnt/backups/library-db-backups")
 
 FORMATS = {".pdf": "pdf", ".epub": "epub"}
 
@@ -35,3 +36,7 @@ def source_path() -> Path:
 
 def db_path() -> Path:
     return Path(os.environ.get("LIBRARY_DB") or DEFAULT_DB)
+
+
+def backups_path() -> Path:
+    return Path(os.environ.get("LIBRARY_BACKUPS") or DEFAULT_BACKUPS)

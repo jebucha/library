@@ -1,0 +1,15 @@
+# Runs the library database maintenance once a day. Install together with
+# library-maintenance.service; see the comments there.
+
+[Unit]
+Description=Daily library database maintenance
+
+[Timer]
+OnCalendar=daily
+# Run as soon as possible after a missed time (machine was off).
+Persistent=true
+# Spread the load if several machines share this setup.
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

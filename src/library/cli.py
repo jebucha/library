@@ -6,7 +6,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from .config import LibraryError, db_path, source_path
+from .config import LibraryError, backups_path, db_path, source_path
 
 
 def _positive(text: str) -> int:
@@ -35,6 +35,9 @@ def _parser() -> argparse.ArgumentParser:
     command("status", "Show document counts and failures")
     prune = command("prune", "List books whose files are gone", source=True)
     prune.add_argument("--yes", action="store_true", help="remove them from the database")
+    maintenance = command("maintenance", "Check the database and snapshot it to the backup folder")
+    maintenance.add_argument("--dest", type=Path, default=backups_path(), help="snapshot folder, which must exist (default: %(default)s)")
+    maintenance.add_argument("--keep", type=_positive, default=7, metavar="N", help="keep at most N snapshots (default: %(default)s)")
     command("serve", "Serve the database read-only over MCP")
     return parser
 
@@ -92,9 +95,31 @@ def _serve(args: argparse.Namespace) -> int:
     return 0
 
 
+def _maintenance(args: argparse.Namespace) -> int:
+    from .ingest import BusyError
+    from .maintenance import maintenance
+
+    try:
+        report = maintenance(args.db, args.dest, args.keep)
+    except BusyError as error:
+        # Unattended jobs should not alarm on a busy database; the next run retries.
+        print(error)
+        return 0
+    print(f"snapshot: {report.snapshot}")
+    for old in report.removed:
+        print(f"removed: {old.name}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
-    run = {"ingest": _ingest, "status": _status, "prune": _prune, "serve": _serve}[args.command]
+    run = {
+        "ingest": _ingest,
+        "status": _status,
+        "prune": _prune,
+        "maintenance": _maintenance,
+        "serve": _serve,
+    }[args.command]
     try:
         return run(args)
     except KeyboardInterrupt:
@@ -102,6 +127,8 @@ def main(argv: list[str] | None = None) -> int:
         return 130
     except (LibraryError, OSError) as error:
         print(f"error: {error}", file=sys.stderr)
-    except sqlite3.OperationalError as error:
+    except sqlite3.DatabaseError as error:
+        # DatabaseError also covers OperationalError; a damaged database
+        # fails here, before any PRAGMA can run.
         print(f"error: cannot use {args.db}: {error}", file=sys.stderr)
     return 2

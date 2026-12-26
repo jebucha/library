@@ -1,0 +1,10 @@
+# Daily library database maintenance for machines without systemd user
+# timers. Install with:
+#
+#   crontab deploy/library-maintenance.crontab
+#
+# Edit the two placeholder paths to match your checkout. The command and the
+# database path are absolute, so cron's working directory does not matter.
+# Output (including failures, which exit non-zero) arrives by cron mail.
+
+0 3 * * * /home/YOU/repos/library/.venv/bin/library maintenance --db /home/YOU/repos/library/data/library.db
